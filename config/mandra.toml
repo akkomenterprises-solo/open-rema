@@ -1,0 +1,53 @@
+# Λεκάνη της Μάνδρας.
+# Κάθε αριθμός γράφει από πού βγήκε. Ό,τι είναι δική μας υπόθεση, το λέει.
+
+name = "Μάνδρα"
+center = [38.10, 23.44]        # υπόθεση: σημείο πρόγνωσης πάνω στη λεκάνη των Σουρών, κατά προσέγγιση
+warning_area = "GR011"         # Αττική, στο feed της MeteoAlarm
+
+# Varlas κ.ά. 2019, https://mdpi.com/2072-4292/11/1/45
+[[streams]]
+name = "Σούρες"
+area_km2 = 23.0
+
+[[streams]]
+name = "Αγία Αικατερίνη"       # από το 2020 η κύρια πλημμυρική ροή της πηγαίνει στις Σούρες
+area_km2 = 22.0
+
+[rules]
+intensity_window_minutes = 180 # υπόθεση: πόση ώρα «μετρά» μια δυνατή μπόρα
+missed_reports = 2             # υπόθεση: μετά από δύο χαμένες μετρήσεις ο σταθμός θεωρείται σιωπηλός
+silence_alert_minutes = 360    # υπόθεση: για πόση ώρα η σιωπή μέσα σε βροχή είναι σήμα
+publish_delay_minutes = 10     # υπόθεση: από τη μέτρηση ως τη στιγμή που τη βλέπουμε
+
+# Papagiannaki κ.ά. 2015, 48 επεισόδια στην Αττική, 2005-2014
+# https://nhess.copernicus.org/articles/15/1859/2015/
+[rules.watch]                  # τα περισσότερα επεισόδια ήταν πάνω από αυτά
+rain_24h_mm = 20
+rain_10min_mm = 3
+
+[rules.high]                   # από εδώ και πάνω οι επιπτώσεις μεγάλωναν σημαντικά
+rain_24h_mm = 60
+rain_10min_mm = 10
+
+# Κανένας ανοιχτός σταθμός δεν είναι μέσα στις δύο λεκάνες.
+# Για Μάνδρα, Βίλια, Ελευσίνα: ΕΜΠ 2018, https://www.itia.ntua.gr/en/getfile/1785/2/documents/2018_EGU_MandraHydrology.pdf
+[[gauges]]
+id = "palaiokoundoura"
+name = "Μάνδρα-Παλαιοκούνδουρα"
+in_basin = false
+
+[[gauges]]
+id = "vlychada"
+name = "Βλυχάδα"
+in_basin = false
+
+[[gauges]]
+id = "vilia"
+name = "Βίλια"
+in_basin = false
+
+[[gauges]]
+id = "elefsina"
+name = "Ελευσίνα"
+in_basin = false

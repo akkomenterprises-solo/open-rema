@@ -1,0 +1,200 @@
+"""Command line: python -m rema <command>"""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import sys
+import time
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from . import fetch, gate
+from .model import ATHENS, Basin, Level, load_basin, load_rain_csv
+from .replay import first_reach, replay
+from .sources import meteoalarm, noa_page, openmeteo
+from .store import Store
+
+STAMP = "%d/%m %H:%M"
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def shown(t: datetime) -> str:
+    return t.astimezone(ATHENS).strftime(STAMP)
+
+
+def collect_once(store: Store, basin: Basin, now: datetime, get: Callable[[str], bytes] = fetch.get) -> list[str]:
+    """Fetch every source once. One source failing never stops the others."""
+    jobs = [
+        (meteoalarm.NAME, meteoalarm.URL, None, meteoalarm.published_at),
+        (openmeteo.NAME, openmeteo.url(basin), openmeteo.fingerprint, None),
+    ]
+    lines = []
+    for source, url, fingerprint, published in jobs:
+        try:
+            body = get(url)
+            new = store.save(
+                source,
+                url,
+                body,
+                received_at=now,
+                published_at=published(body) if published else None,
+                fingerprint=fingerprint(body) if fingerprint else None,
+            )
+            lines.append(f"{shown(now)}  {source}: {'νέα δεδομένα' if new else 'καμία αλλαγή'}")
+        except Exception as error:  # noqa: BLE001 - a broken source must not stop the recorder
+            store.failed(source, now, error)
+            lines.append(f"{shown(now)}  {source}: ΑΠΟΤΥΧΙΑ, {error}")
+    return lines
+
+
+def cmd_collect(args: argparse.Namespace, basin: Basin) -> int:
+    store = Store(args.db)
+    while True:
+        print("\n".join(collect_once(store, basin, utc_now())), flush=True)
+        if not args.every:
+            return 0 if any((a := store.last_attempt(s)) and a[1] for s in store.sources()) else 1
+        time.sleep(args.every * 60)
+
+
+def cmd_status(args: argparse.Namespace, basin: Basin) -> int:
+    store, now = Store(args.db), utc_now()
+    if not store.sources():
+        print("Δεν έχει γραφτεί τίποτα ακόμη. Τρέξε πρώτα: python -m rema collect")
+        return 1
+    for source in store.sources():
+        attempt = store.last_attempt(source)
+        assert attempt is not None
+        print(f"{source}: τελευταία προσπάθεια {shown(attempt[0])}, {attempt[2]}")
+        for a, b in store.gaps(source, timedelta(minutes=args.gap), now):
+            print(f"  κενό από {shown(a)} ως {shown(b)}")
+    return 0
+
+
+def cmd_today(args: argparse.Namespace, basin: Basin) -> int:
+    store, now = Store(args.db), utc_now()
+    feed, forecast = store.latest(meteoalarm.NAME), store.latest(openmeteo.NAME)
+    if feed:
+        active = meteoalarm.current(meteoalarm.parse(feed[1], basin.warning_area), now)
+        print(f"Προειδοποιήσεις ΕΜΥ (λήψη {shown(feed[0])}):")
+        for w in active:
+            print(f"  {w.colour}, {w.kind}: {shown(w.onset)} ως {shown(w.expires)}")
+        if not active:
+            print("  καμία σε ισχύ. Αυτό δεν σημαίνει ότι δεν υπάρχει κίνδυνος.")
+    if forecast:
+        print(f"Σενάρια βροχής πάνω από τη λεκάνη (λήψη {shown(forecast[0])}):")
+        for ahead in range(3):
+            day = (now + timedelta(days=ahead)).astimezone(ATHENS).date()
+            some = openmeteo.chance(forecast[1], day, basin.rules.watch.rain_24h_mm)
+            much = openmeteo.chance(forecast[1], day, basin.rules.high.rain_24h_mm)
+            if some.scenarios:
+                print(
+                    f"  {day:%d/%m}: {some.reaching} από {some.scenarios} δίνουν "
+                    f"{basin.rules.watch.rain_24h_mm:g} mm και πάνω, "
+                    f"{much.reaching} δίνουν {basin.rules.high.rain_24h_mm:g} mm και πάνω"
+                )
+            else:
+                print(f"  {day:%d/%m}: χωρίς εικόνα, τα σενάρια δεν καλύπτουν όλη τη μέρα")
+        print("  Οι τοπικές καταιγίδες συχνά δεν φαίνονται στα σενάρια.")
+    if not feed and not forecast:
+        print("Δεν έχει γραφτεί τίποτα ακόμη. Τρέξε πρώτα: python -m rema collect")
+        return 1
+    return 0
+
+
+def cmd_replay(args: argparse.Namespace, basin: Basin) -> int:
+    changes = replay(basin, load_rain_csv(args.file, basin))
+    for c in changes:
+        print(f"{shown(c.state.at)}  {c.state.level.label}")
+        for r in c.reasons:
+            print(f"              {r}")
+    if args.onset:
+        onset = datetime.fromisoformat(args.onset).replace(tzinfo=ATHENS)
+        print(f"\nΤο ρέμα φούσκωσε στις {shown(onset)}.")
+        for level in (Level.WATCH, Level.HIGH):
+            at = first_reach(changes, level)
+            if at is None:
+                print(f"  {level.label}: δεν βγήκε ποτέ")
+            else:
+                lead = round((onset - at).total_seconds() / 60)
+                print(f"  {level.label}: {shown(at)}, {abs(lead)} λεπτά {'πριν' if lead >= 0 else 'μετά'}")
+    return 0
+
+
+def cmd_import_page(args: argparse.Namespace, basin: Basin) -> int:
+    gauge = basin.gauge_named(args.gauge)
+    series = noa_page.rain_series(args.file.read_text(encoding="utf-8", errors="replace"), gauge.id)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    have = {(o.gauge, o.end) for o in load_rain_csv(args.out, basin)} if args.out.exists() else set()
+    new = [o for o in series if (o.gauge, o.end) not in have]
+    with args.out.open("a", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        if not have:
+            writer.writerow(["station", "interval_end_local", "interval_minutes", "rain_mm"])
+        for o in new:
+            writer.writerow([gauge.name, o.end.astimezone(ATHENS).strftime("%Y-%m-%d %H:%M"), o.minutes, o.rain_mm])
+    total = sum(o.rain_mm for o in series)
+    print(f"{gauge.name}: {total:.1f} mm στο 24ωρο της σελίδας, {len(new)} νέες μετρήσεις στο {args.out}")
+    return 0
+
+
+def cmd_gate(args: argparse.Namespace, basin: Basin) -> int:
+    verdict = gate.judge(gate.load_gate(args.config / "release_gate.toml"), gate.load_cases(args.cases))
+    print("\n".join(verdict.lines))
+    print("\nΑΝΟΙΓΕΙ στον κόσμο." if verdict.open else "\nΔΕΝ ανοίγει ακόμη στον κόσμο.")
+    return 0 if verdict.open else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="rema", description="Προειδοποίηση για μικρά ρέματα. Ανεπίσημο εργαλείο.")
+    p.add_argument("--config", type=Path, default=Path("config"), help="φάκελος ρυθμίσεων")
+    p.add_argument("--basin", default="mandra", help="όνομα αρχείου λεκάνης μέσα στο config")
+    p.add_argument("--db", type=Path, default=Path("data/rema.sqlite"), help="αρχείο βάσης")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    c = sub.add_parser("collect", help="κατέβασε και αποθήκευσε προειδοποιήσεις και σενάρια")
+    c.add_argument("--every", type=int, metavar="ΛΕΠΤΑ", help="συνέχισε να τρέχεις, κάθε τόσα λεπτά")
+    c.set_defaults(run=cmd_collect)
+
+    s = sub.add_parser("status", help="πότε γράψαμε τελευταία φορά και πού υπάρχουν κενά")
+    s.add_argument("--gap", type=int, default=90, metavar="ΛΕΠΤΑ", help="τι μετράει για κενό")
+    s.set_defaults(run=cmd_status)
+
+    sub.add_parser("today", help="τι λένε τώρα η ΕΜΥ και τα σενάρια").set_defaults(run=cmd_today)
+
+    r = sub.add_parser("replay", help="παίξε ένα παλιό επεισόδιο σαν να συμβαίνει τώρα")
+    r.add_argument("file", type=Path, help="CSV με τη βροχή")
+    r.add_argument("--onset", help="πότε φούσκωσε το ρέμα, π.χ. '2026-12-23 21:00'")
+    r.set_defaults(run=cmd_replay)
+
+    i = sub.add_parser("import-page", help="διάβασε μια αποθηκευμένη σελίδα σταθμού του meteo.gr")
+    i.add_argument("file", type=Path)
+    i.add_argument("--gauge", required=True, help="id του σταθμού από το αρχείο της λεκάνης")
+    i.add_argument("--out", type=Path, required=True, help="CSV, μέσα στον φάκελο private")
+    i.set_defaults(run=cmd_import_page)
+
+    g = sub.add_parser("gate", help="έχουμε δικαίωμα να ειδοποιούμε κόσμο;")
+    g.add_argument("--cases", type=Path, default=Path("labels/verification.csv"))
+    g.set_defaults(run=cmd_gate)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")  # Greek text on Windows consoles
+    args = build_parser().parse_args(argv)
+    basin = load_basin(args.config / f"{args.basin}.toml")
+    code: int = args.run(args, basin)
+    return code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
