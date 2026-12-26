@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from rema.model import Level, Obs
+from rema.model import Level, Obs, RainOver
 from rema.replay import first_reach, replay
 from rema.rules import basin_state, ten_minute_rain
 from tests.conftest import T0, rain
@@ -35,8 +35,27 @@ def test_a_report_counts_only_after_it_was_published(basin):
 def test_first_reach_is_the_moment_we_would_have_warned(basin):
     changes = replay(basin, rain("vlychada", [5.0] * 4 + [12.0] * 4))
     assert first_reach(changes, Level.WATCH) == T0 + 50 * MIN
-    assert first_reach(changes, Level.HIGH) == T0 + 90 * MIN
+    assert first_reach(changes, Level.HIGH) == T0 + 70 * MIN  # 44 mm in one hour
     assert first_reach([], Level.HIGH) is None
+
+
+def test_a_downpour_at_the_end_of_a_wet_day_is_high(basin):
+    wet_day = [3.0] * 10 + [0.0] * 48 + [5.0] * 4  # too little for the stream, by any of its limits
+    assert first_reach(replay(basin, rain("vlychada", wet_day)), Level.HIGH) is None
+    changes = replay(basin, rain("vlychada", [*wet_day, 12.0]))
+    assert first_reach(changes, Level.HIGH) == T0 + 640 * MIN  # 62 mm in 24 hours, and 12 in ten minutes
+
+
+def test_hours_of_rain_without_a_downpour_are_high_too(basin):
+    steady = rain("vlychada", [4.0] * 12 + [0.0] * 40)  # 48 mm in two hours, never 10 mm in ten minutes
+    assert basin_state(basin, steady, T0 + 120 * MIN).level == Level.WATCH
+    state = basin_state(basin, steady, T0 + 130 * MIN)
+    assert state.level == Level.HIGH
+    assert [s.fills_stream for s in state.gauges if s.fills_stream] == [RainOver(3, 48.0)]
+    assert "48 mm σε 3 ώρες" in replay(basin, steady)[2].reasons[0]
+    # the water comes after the rain, so HIGH lasts for three hours after the last drop
+    assert basin_state(basin, steady, T0 + 290 * MIN).level == Level.HIGH
+    assert basin_state(basin, steady, T0 + 300 * MIN).level == Level.NO_SIGNAL
 
 
 def test_half_hour_gauges_give_a_lower_bound():

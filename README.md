@@ -8,10 +8,11 @@
 
 - Γράφει τις προειδοποιήσεις της ΕΜΥ και 162 σενάρια βροχής, με ημερολόγιο για κάθε κενό.
 - Έχει έναν απλό κανόνα βροχής και μπορεί να παίξει ένα παλιό επεισόδιο σαν να συμβαίνει τώρα.
-- Στην καταιγίδα της 23ης Δεκεμβρίου 2026 ο κανόνας βγάζει «προσοχή» 140 λεπτά και «υψηλό» μόλις 10 λεπτά πριν ανέβει το νερό στον σταθμό Εκτροπή, γύρω στις 20:00. Στην είσοδο της πόλης ανέβαινε ήδη από τις 19:20, πριν βγει το «υψηλό». Είναι ένα επεισόδιο, με βροχόμετρα εκτός λεκάνης. Δεν αποδεικνύει τίποτα ακόμη.
+- Στην καταιγίδα της 23ης Δεκεμβρίου 2026 ο κανόνας βγάζει «προσοχή» 140 λεπτά και «υψηλό» 30 λεπτά πριν ανέβει το νερό στον σταθμό Εκτροπή, γύρω στις 20:00. Στην είσοδο της πόλης ανέβαινε ήδη από τις 19:20, πριν βγει το «υψηλό». Είναι ένα επεισόδιο, με βροχόμετρα εκτός λεκάνης. Δεν αποδεικνύει τίποτα ακόμη.
 - Έχει λίστα με τα φουσκώματα στη Μάνδρα από το 2021, από τρεις σταθμούς που μετρούν βροχή και στάθμη.
 - **Ο κανόνας δοκιμάστηκε πάνω τους και απέτυχε.** Σε έξι χρόνια το «υψηλό» δεν άναψε ποτέ, ούτε πριν από το μεγαλύτερο φούσκωμα, στις 5 Δεκεμβρίου 2025. Το «προσοχή» είχε ανάψει 30 λεπτά πριν αρχίσει το πρώτο μεγάλο φούσκωμα και τρεισήμισι ώρες πριν από το δεύτερο. Πότε θα λέγαμε ότι απέτυχε είχε γραφτεί από πριν. Όλος ο πίνακας: [results/mandra_poc.md](results/mandra_poc.md).
-- Δεν έχει ακόμη υδρολογικό μοντέλο, όρια λεκάνης, χάρτη ή ειδοποιήσεις.
+- Μετά από αυτό απέκτησε ένα απλό μοντέλο που υπολογίζει πόση βροχή γεμίζει το ρέμα: με βρεγμένο έδαφος μπορεί να φτάνουν 45 mm σε 3 ώρες ή 75 mm σε 24. Το «υψηλό» βγαίνει πια και τότε. Δεν ξέρουμε ακόμη πόσο συχνά πετυχαίνει, και θα βγαίνει και άδικα.
+- Δεν έχει ακόμη ζωντανές μετρήσεις βροχής, όρια λεκάνης, χάρτη ή ειδοποιήσεις.
 
 ## Ξεκίνα
 
@@ -48,7 +49,15 @@ python -m rema history
 python -m rema poc
 ```
 
-Παίζει τον κανόνα πάνω σε αυτά τα χρόνια, όπως κλείδωσε στο `config/mandra_poc.toml`, και συγκρίνει με τον πίνακα της πρώτης φοράς, που δεν αλλάζει. Αν άλλαξαν τα αρχεία των σταθμών, δεν τρέχει.
+Παίζει τον κανόνα πάνω σε αυτά τα χρόνια, όπως κλείδωσε στο `config/mandra_poc.toml` πριν μπει το όριο του ρέματος, και συγκρίνει με τον πίνακα της πρώτης φοράς, που δεν αλλάζει. Αν άλλαξαν τα αρχεία των σταθμών, δεν τρέχει.
+
+### Πόση βροχή γεμίζει το ρέμα
+
+```
+python -m rema limit
+```
+
+Δείχνει για κάθε ρέμα πόσα mm το γεμίζουν όταν πέφτουν σε 1, 3, 6, 12 ή 24 ώρες, με βρεγμένο και με στεγνό έδαφος. Είναι υπολογισμός, όχι μέτρηση, γι' αυτό βγαίνει εύρος. Από πού ήρθε κάθε αριθμός το γράφει το `config/mandra.toml`.
 
 ## Πότε ανοίγει στον κόσμο
 
@@ -73,8 +82,9 @@ python -m rema poc
 | [Εθνικό Αστεροσκοπείο / meteo.gr](https://www.meteo.gr/terms.cfm) | Αναδημοσίευση μόνο με συναίνεση. Οι μετρήσεις μένουν στον φάκελο `private/`, που το git αγνοεί |
 | [Εθνικό Αστεροσκοπείο / BEYOND](https://system.openhi.net), σταθμοί Ρέμα, Εκτροπή, Κόμβος | [CC BY-SA 4.0](https://openhi.net/licence/). Οι λίστες `labels/mandra_*.csv` και ο πίνακας `results/mandra_poc.md` βγαίνουν από αυτούς και έχουν την ίδια άδεια |
 | [Οι ίδιοι σταθμοί ως τις 13/2/2025](https://data.climpact.gr/en/dataset/a21199f3-d17d-4af9-9bc7-9ec4ba8bfd6f) | CC BY 4.0 |
+| [Varlas κ.ά. (2019)](https://mdpi.com/2072-4292/11/1/45), η βροχή της πλημμύρας του 2017 | CC BY 4.0. Τη διαβάσαμε από το σχήμα 12, για το `tests/mandra_2017_rain.csv` |
 
-Τα όρια του κανόνα βροχής βγαίνουν από τη [μελέτη των Παπαγιαννάκη κ.ά. (2015)](https://nhess.copernicus.org/articles/15/1859/2015/) για την Αττική.
+Τα όρια του κανόνα βροχής βγαίνουν από τη [μελέτη των Παπαγιαννάκη κ.ά. (2015)](https://nhess.copernicus.org/articles/15/1859/2015/) για την Αττική, και από το μοντέλο του `rema/runoff.py` για τη Μάνδρα.
 
 ## Πού είναι τι
 
@@ -85,6 +95,7 @@ config/         λεκάνες, όρια, πότε ανοίγει στον κό�
 labels/         τι πλημμύρισε, πού, πότε
 results/        τι έβγαλε ο κανόνας, όπως βγήκε την πρώτη φορά
 rema/rules.py   ο κανόνας, ο ίδιος για παλιά επεισόδια και για τώρα
+rema/runoff.py  πόση βροχή γεμίζει το ρέμα, με μοντέλο
 rema/replay.py  παίζει ένα επεισόδιο χωρίς να κοιτάει το μέλλον
 rema/gate.py    έχουμε δικαίωμα να ειδοποιούμε;
 rema/history.py ύποπτες μετρήσεις και μεγάλα φουσκώματα από παλιά αρχεία
@@ -100,4 +111,4 @@ tests/          python -m pytest
 
 ---
 
-**In English.** open-rema is an open, non-profit attempt at early warning for small flash-flood streams, starting from Mandra, Greece, where a 2017 flash flood killed 24 people. It records official warnings and ensemble rain forecasts, replays past storms without looking ahead, and refuses to alert the public until its hit rate, false alarms and lead time are proven across several basins. Its first rain rule failed a test whose limits were fixed in advance, on six years of station data at Mandra. It is not an official service. Licence: EUPL 1.2.
+**In English.** open-rema is an open, non-profit attempt at early warning for small flash-flood streams, starting from Mandra, Greece, where a 2017 flash flood killed 24 people. It records official warnings and ensemble rain forecasts, replays past storms without looking ahead, and refuses to alert the public until its hit rate, false alarms and lead time are proven across several basins. Its first rain rule failed a test whose limits were fixed in advance, on six years of station data at Mandra. Its high signal now also lights when enough rain has fallen to fill the stream, by a simple runoff model. We do not know yet how often that is right. It is not an official service. Licence: EUPL 1.2.

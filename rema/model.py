@@ -63,6 +63,14 @@ class Thresholds:
 
 
 @dataclass(frozen=True)
+class RainOver:
+    """Rain that fell within so many hours."""
+
+    hours: int
+    mm: float
+
+
+@dataclass(frozen=True)
 class Rules:
     watch: Thresholds
     high: Thresholds
@@ -70,6 +78,7 @@ class Rules:
     missed_reports: int
     silence_alert: timedelta
     publish_delay: timedelta
+    fills_stream: tuple[RainOver, ...] = ()  # any one of these is HIGH too. The rule locked in poc.py has none
 
 
 @dataclass(frozen=True)
@@ -91,6 +100,7 @@ class Basin:
 def load_basin(path: Path) -> Basin:
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     r = raw["rules"]
+    fills = r["fills_stream"]
 
     def minutes(key: str) -> timedelta:
         return timedelta(minutes=r[key])
@@ -108,6 +118,7 @@ def load_basin(path: Path) -> Basin:
             missed_reports=r["missed_reports"],
             silence_alert=minutes("silence_alert_minutes"),
             publish_delay=minutes("publish_delay_minutes"),
+            fills_stream=tuple(RainOver(h, least) for h, (least, _) in zip(fills["hours"], fills["wet_mm"], strict=True)),
         ),
     )
 

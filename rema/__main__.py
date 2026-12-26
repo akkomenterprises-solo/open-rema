@@ -186,6 +186,23 @@ def cmd_poc(args: argparse.Namespace, basin: Basin) -> int:
     return 1
 
 
+def cmd_limit(args: argparse.Namespace, basin: Basin) -> int:
+    from . import runoff  # only here: the rule takes its limits from the config and never runs the model
+
+    setup = runoff.load_setup(args.config / f"{args.basin}.toml")
+    print("Πόσα mm βροχής γεμίζουν το ρέμα, ανάλογα με το σε πόσες ώρες πέφτουν.")
+    print("Το πρώτο νούμερο είναι το λιγότερο που μπορεί να φτάνει, το δεύτερο το περισσότερο που μπορεί να χρειάζεται.\n")
+    print(f"{'ώρες':32}" + "".join(f"{hours:>10}" for hours in runoff.HOURS))
+    for name in setup.streams:
+        for soil, words in (("wet", "βρεγμένο έδαφος"), ("dry", "στεγνό έδαφος")):
+            limits = [setup.limit(name, soil, hours) for hours in runoff.HOURS]
+            print(f"{name + ', ' + words:32}" + "".join(f"{f'{x.low_mm}-{x.high_mm}':>10}" for x in limits))
+    print("\nΕίναι υπολογισμός, όχι μέτρηση. Μπορεί να φτάνει και λιγότερη βροχή.")
+    takes = ", ".join(f"{x.mm:g} mm σε {x.hours} {'ώρα' if x.hours == 1 else 'ώρες'}" for x in basin.rules.fills_stream)
+    print(f"Ο κανόνας βγάζει {Level.HIGH.label} από: {takes}.")
+    return 0
+
+
 def cmd_gate(args: argparse.Namespace, basin: Basin) -> int:
     verdict = gate.judge(gate.load_gate(args.config / "release_gate.toml"), gate.load_cases(args.cases))
     print("\n".join(verdict.lines))
@@ -231,6 +248,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--labels", type=Path, default=Path("labels"), help="φάκελος με τη λίστα των φουσκωμάτων")
     q.add_argument("--out", type=Path, default=Path("results"), help="φάκελος για τον πίνακα της πρώτης φοράς")
     q.set_defaults(run=cmd_poc)
+
+    sub.add_parser("limit", help="πόση βροχή γεμίζει το ρέμα, από το μοντέλο").set_defaults(run=cmd_limit)
 
     g = sub.add_parser("gate", help="έχουμε δικαίωμα να ειδοποιούμε κόσμο;")
     g.add_argument("--cases", type=Path, default=Path("labels/verification.csv"))

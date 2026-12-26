@@ -30,6 +30,9 @@ def reason(s: GaugeState) -> str | None:
     where = s.gauge.name + ("" if s.gauge.in_basin else " (εκτός λεκάνης)")
     if s.silent_in_rain and s.last_end is not None:
         return f"{where}: σιωπή από τις {local(s.last_end)}, ενώ έβρεχε δυνατά ({s.rain_24h_mm:g} mm ως τότε)"
+    if s.fills_stream:
+        hours = "1 ώρα" if s.fills_stream.hours == 1 else f"{s.fills_stream.hours} ώρες"
+        return f"{where}: {s.fills_stream.mm:g} mm σε {hours}, που μπορεί να γεμίσουν το ρέμα αν το έδαφος είναι βρεγμένο"
     at_least = "τουλάχιστον " if s.peak_is_minimum else ""
     return f"{where}: {s.rain_24h_mm:g} mm σε 24 ώρες, δυνατότερο δεκάλεπτο {at_least}{s.peak_10min_mm:g} mm"
 

@@ -58,6 +58,12 @@ def test_today_never_skips_a_day_silently(tmp_path, monkeypatch, capsys):
     assert "02/01: 1 από 1 δίνουν 20 mm" in printed
 
 
+def test_limit_prints_a_range_for_each_stream_and_soil(capsys):
+    assert main([*CONFIG, "limit"]) == 0
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("Αγία Αικατερίνη, βρεγμένο"))
+    assert line.split()[-5:] == ["40-100", "45-105", "55-120", "65-170", "75-280"]
+
+
 def test_importing_the_same_page_twice_adds_nothing(tmp_path, capsys):
     page, out = tmp_path / "page.html", tmp_path / "private" / "rain.csv"
     amounts = [0.0] * 90 + [6.0] * 6 + [0.0] * 49
@@ -78,5 +84,5 @@ def test_the_storm_of_23_december_2026(capsys):
     main([*CONFIG, "replay", str(EVENT), "--onset", "2026-12-23 20:00"])
     printed = capsys.readouterr().out
     assert "ΠΡΟΣΟΧΗ: 23/12 17:40, 140 λεπτά πριν" in printed
-    assert "ΥΨΗΛΟ: 23/12 19:50, 10 λεπτά πριν" in printed
+    assert "ΥΨΗΛΟ: 23/12 19:30, 30 λεπτά πριν" in printed  # was 19:50 before the limits of the stream
     assert "σιωπή από τις 18:30" in printed
