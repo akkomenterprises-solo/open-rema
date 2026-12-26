@@ -89,8 +89,10 @@ def gauge_state(gauge: Gauge, known: list[Obs], rules: Rules, now: datetime) -> 
     silent = True
     silent_in_rain = False
     if last is not None:
-        quiet_since = last.end + rules.missed_reports * timedelta(minutes=last.minutes)
-        silent = now >= quiet_since + rules.publish_delay
+        # Of a live gauge we know the pace. Its last report may cover a gap of hours, which says nothing of the next one.
+        pace = max(gauge.live.every, timedelta(minutes=10)) if gauge.live else timedelta(minutes=last.minutes)
+        quiet_since = last.end + rules.missed_reports * pace
+        silent = now >= quiet_since + rules.delay_of(gauge)
         silent_in_rain = (
             silent
             and ten_minute_rain(last) >= rules.watch.rain_10min_mm
@@ -124,10 +126,10 @@ def gauge_state(gauge: Gauge, known: list[Obs], rules: Rules, now: datetime) -> 
 
 def basin_state(basin: Basin, observations: Iterable[Obs], now: datetime) -> BasinState:
     """State of the whole basin at `now`, using only what was available by then."""
-    delay = basin.rules.publish_delay
+    delays = {gid: basin.rules.delay_of(gauge) for gid, gauge in basin.gauges.items()}
     known: dict[str, list[Obs]] = {gid: [] for gid in basin.gauges}
     for o in observations:
-        if o.available_at(delay) <= now:
+        if o.available_at(delays[o.gauge]) <= now:
             known[o.gauge].append(o)
     states = tuple(
         gauge_state(gauge, known[gid], basin.rules, now) for gid, gauge in basin.gauges.items()

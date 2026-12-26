@@ -41,9 +41,8 @@ def replay(basin: Basin, observations: list[Obs], tail: timedelta = timedelta(ho
     """Every moment the picture changed: a new level, or a gauge that starts or stops signalling."""
     if not observations:
         return []
-    delay = basin.rules.publish_delay
-    now = min(o.available_at(delay) for o in observations)
-    end = max(o.available_at(delay) for o in observations) + tail
+    seen = [o.available_at(basin.rules.delay_of(basin.gauges[o.gauge])) for o in observations]
+    now, end = min(seen), max(seen) + tail
     changes: list[Change] = []
     before: tuple[object, ...] | None = None
     while now <= end:

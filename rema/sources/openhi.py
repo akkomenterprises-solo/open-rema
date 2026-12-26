@@ -1,6 +1,7 @@
-"""Read station files of the OpenHI network, saved from the pages of system.openhi.net.
+"""Read station data of the OpenHI network, as system.openhi.net gives them.
 
-One reading per line: "2026-12-23 19:50,0.12,". This module does not download anything.
+One reading per line: "2026-12-23 19:50,0.12,". This module does not download anything. The past was
+saved from the station pages, and openhi_live.py asks for the present.
 
 The site declares UTC+2 for the whole year, and `series` believes it. In some summers the
 clocks of the Mandra stations ran on Greek summer time instead, one hour ahead.
@@ -14,16 +15,19 @@ from __future__ import annotations
 
 import csv
 from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from ..model import ATHENS
+from ..model import ATHENS, Obs
 
 Series = list[tuple[datetime, float]]  # time in UTC, value
 
 AHEAD = timedelta(hours=2)
 CHART_BINS = 200  # the most that the site draws
+MINUTE = timedelta(minutes=1)
+TEN = 10 * MINUTE
 
 
 @dataclass(frozen=True)
@@ -41,7 +45,8 @@ def moment(stamp: str) -> datetime:
 
 
 def series(lines: Iterable[str]) -> Series:
-    return [(moment(stamp), float(value)) for stamp, value, *_ in csv.reader(lines)]
+    """The readings, without the times that have no value. The chart leaves those out too."""
+    return [(moment(stamp), float(value)) for stamp, value, *_ in csv.reader(lines) if value]
 
 
 def between(s: Series, start: datetime, end: datetime) -> Series:
@@ -54,6 +59,23 @@ def on_summer_time(s: Series, years: Collection[int]) -> Series:
         ((t + AHEAD).replace(tzinfo=ATHENS).astimezone(timezone.utc) if t.year in years else t, value)
         for t, value in s
     ]
+
+
+def observations(gauge: str, rain: Series, sum_below: timedelta) -> list[Obs]:
+    """The readings as the rule takes them. Each holds the rain since the reading before it.
+
+    Readings closer together than `sum_below` are added up in the ten minutes of the clock in which
+    they end. Any other one is spread over all the time since the one before, however long.
+    config/mandra_poc.toml says why, and what comes out of it there is locked.
+    """
+    out: list[Obs] = []
+    slots: dict[datetime, float] = defaultdict(float)
+    for (before, _), (t, mm) in zip(rain, rain[1:]):
+        if t - before < sum_below:
+            slots[t + (datetime.min.replace(tzinfo=timezone.utc) - t) % TEN] += mm
+        else:
+            out.append(Obs(gauge, t, (t - before) // MINUTE, mm))
+    return sorted([*out, *(Obs(gauge, end, 10, mm) for end, mm in slots.items())], key=lambda o: o.end)
 
 
 def chart_bins(times: list[datetime]) -> list[tuple[float, range]]:

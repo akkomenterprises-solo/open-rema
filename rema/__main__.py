@@ -9,23 +9,20 @@ import sys
 import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
-from . import fetch, gate
-from .model import ATHENS, Basin, Level, load_basin, load_rain_csv
+from . import fetch, gate, live
+from .model import ATHENS, Basin, Level, load_basin, load_rain_csv, shown
 from .replay import first_reach, replay
 from .sources import meteoalarm, noa_page, openmeteo
 from .store import Store
 
-STAMP = "%d/%m %H:%M"
+once = partial(fetch.get, tries=1)
 
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(microsecond=0)
-
-
-def shown(t: datetime) -> str:
-    return t.astimezone(ATHENS).strftime(STAMP)
 
 
 def collect_once(store: Store, basin: Basin, now: datetime, get: Callable[[str], bytes] = fetch.get) -> list[str]:
@@ -53,31 +50,55 @@ def collect_once(store: Store, basin: Basin, now: datetime, get: Callable[[str],
     return lines
 
 
+def collect_stations(store: Store, basin: Basin, now: datetime, get: Callable[[str], bytes] = once) -> list[str]:
+    """One look at every station that reports live. No second try: the next look brings what this one lost."""
+    lines = []
+    for gauge in live.stations(basin).gauges.values():
+        source = live.source(gauge)
+        try:
+            new = live.look(store, gauge, basin.rules, now, get)
+            lines.append(f"{shown(now)}  {source}: {'νέα δεδομένα' if new else 'καμία αλλαγή'}")
+        except Exception as error:  # noqa: BLE001 - a broken station must not stop the others
+            store.failed(source, now, error)
+            lines.append(f"{shown(now)}  {source}: ΑΠΟΤΥΧΙΑ, {error}")
+    return lines
+
+
 def cmd_collect(args: argparse.Namespace, basin: Basin) -> int:
-    store = Store(args.db)
+    store, collect = Store(args.db), collect_stations if args.stations else collect_once
     while True:
-        print("\n".join(collect_once(store, basin, utc_now())), flush=True)
+        now = utc_now()
+        print("\n".join(collect(store, basin, now)), flush=True)
         if not args.every:
-            return 0 if any((a := store.last_attempt(s)) and a[1] for s in store.sources()) else 1
+            return 0 if any((a := store.last_attempt(s)) and a[:2] == (now, True) for s in store.sources()) else 1
         time.sleep(args.every * 60)
 
 
 def cmd_status(args: argparse.Namespace, basin: Basin) -> int:
     store, now = Store(args.db), utc_now()
+    stations = {live.source(g): g for g in live.stations(basin).gauges.values()}
     if not store.sources():
         print("Δεν έχει γραφτεί τίποτα ακόμη. Τρέξε πρώτα: python -m rema collect")
         return 1
     for source in store.sources():
-        attempt = store.last_attempt(source)
+        attempt, station = store.last_attempt(source), stations.pop(source, None)
         assert attempt is not None
         print(f"{source}: τελευταία προσπάθεια {shown(attempt[0])}, {attempt[2]}")
-        for a, b in store.gaps(source, timedelta(minutes=args.gap), now):
+        gap = timedelta(minutes=args.gap or (45 if station else 90))
+        for a, b in store.gaps(source, gap, now):
             print(f"  κενό από {shown(a)} ως {shown(b)}")
+        for line in live.gaps(store, station, gap, now) if station else ():
+            print(f"  {line}")
+    for source in stations:
+        print(f"{source}: καμία λήψη ακόμη. Τρέξε: {live.COLLECT}")
     return 0
 
 
 def cmd_today(args: argparse.Namespace, basin: Basin) -> int:
     store, now = Store(args.db), utc_now()
+    if not store.sources():
+        print("Δεν έχει γραφτεί τίποτα ακόμη. Τρέξε πρώτα: python -m rema collect")
+        return 1
     feed, forecast = store.latest(meteoalarm.NAME), store.latest(openmeteo.NAME)
     if feed:
         active = meteoalarm.current(meteoalarm.parse(feed[1], basin.warning_area), now)
@@ -86,6 +107,9 @@ def cmd_today(args: argparse.Namespace, basin: Basin) -> int:
             print(f"  {w.colour}, {w.kind}: {shown(w.onset)} ως {shown(w.expires)}")
         if not active:
             print("  καμία σε ισχύ. Αυτό δεν σημαίνει ότι δεν υπάρχει κίνδυνος.")
+    else:
+        print("Προειδοποιήσεις ΕΜΥ: χωρίς εικόνα, δεν έχει πετύχει καμία λήψη. Τρέξε: python -m rema collect")
+    print("\n".join(live.today(store, basin, now)))
     if forecast:
         print(f"Σενάρια βροχής πάνω από τη λεκάνη (λήψη {shown(forecast[0])}):")
         for ahead in range(3):
@@ -101,9 +125,8 @@ def cmd_today(args: argparse.Namespace, basin: Basin) -> int:
             else:
                 print(f"  {day:%d/%m}: χωρίς εικόνα, τα σενάρια δεν καλύπτουν όλη τη μέρα")
         print("  Οι τοπικές καταιγίδες συχνά δεν φαίνονται στα σενάρια.")
-    if not feed and not forecast:
-        print("Δεν έχει γραφτεί τίποτα ακόμη. Τρέξε πρώτα: python -m rema collect")
-        return 1
+    else:
+        print("Σενάρια βροχής: χωρίς εικόνα, δεν έχει πετύχει καμία λήψη. Τρέξε: python -m rema collect")
     return 0
 
 
@@ -219,13 +242,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("collect", help="κατέβασε και αποθήκευσε προειδοποιήσεις και σενάρια")
     c.add_argument("--every", type=int, metavar="ΛΕΠΤΑ", help="συνέχισε να τρέχεις, κάθε τόσα λεπτά")
+    c.add_argument("--stations", action="store_true", help="κατέβασε μόνο τη βροχή των σταθμών μέσα στη λεκάνη")
     c.set_defaults(run=cmd_collect)
 
     s = sub.add_parser("status", help="πότε γράψαμε τελευταία φορά και πού υπάρχουν κενά")
-    s.add_argument("--gap", type=int, default=90, metavar="ΛΕΠΤΑ", help="τι μετράει για κενό")
+    s.add_argument("--gap", type=int, metavar="ΛΕΠΤΑ", help="τι μετράει για κενό. Αλλιώς 90, και 45 για τους σταθμούς")
     s.set_defaults(run=cmd_status)
 
-    sub.add_parser("today", help="τι λένε τώρα η ΕΜΥ και τα σενάρια").set_defaults(run=cmd_today)
+    sub.add_parser("today", help="τι λένε τώρα η ΕΜΥ, ο κανόνας και τα σενάρια").set_defaults(run=cmd_today)
 
     r = sub.add_parser("replay", help="παίξε ένα παλιό επεισόδιο σαν να συμβαίνει τώρα")
     r.add_argument("file", type=Path, help="CSV με τη βροχή")

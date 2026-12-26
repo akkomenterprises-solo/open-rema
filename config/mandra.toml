@@ -37,7 +37,7 @@ power = 0.622
 intensity_window_minutes = 180 # υπόθεση: πόση ώρα «μετρά» μια δυνατή μπόρα
 missed_reports = 2             # υπόθεση: μετά από δύο χαμένες μετρήσεις ο σταθμός θεωρείται σιωπηλός
 silence_alert_minutes = 360    # υπόθεση: για πόση ώρα η σιωπή μέσα σε βροχή είναι σήμα
-publish_delay_minutes = 10     # υπόθεση: από τη μέτρηση ως τη στιγμή που τη βλέπουμε
+publish_delay_minutes = 10     # υπόθεση: από τη μέτρηση ως τη στιγμή που τη βλέπουμε. Οι ζωντανοί σταθμοί έχουν δικό τους
 
 # Papagiannaki κ.ά. 2015, 48 επεισόδια στην Αττική, 2005-2014
 # https://nhess.copernicus.org/articles/15/1859/2015/
@@ -58,7 +58,7 @@ hours = [1, 3, 6, 12, 24]
 wet_mm = [[40, 100], [45, 105], [55, 120], [65, 170], [75, 280]]
 dry_mm = [[105, 280], [115, 290], [130, 310], [150, 355], [165, 470]]
 
-# Κανένας από αυτούς τους τέσσερις δεν είναι μέσα στις δύο λεκάνες. Τρεις σταθμοί που είναι: mandra_history.toml.
+# Κανένας από αυτούς τους τέσσερις δεν είναι μέσα στις δύο λεκάνες, και τις μετρήσεις τους τις έχουμε μόνο από αρχεία.
 # Για Μάνδρα, Βίλια, Ελευσίνα: ΕΜΠ 2018, https://www.itia.ntua.gr/en/getfile/1785/2/documents/2018_EGU_MandraHydrology.pdf
 [[gauges]]
 id = "palaiokoundoura"
@@ -79,3 +79,33 @@ in_basin = false
 id = "elefsina"
 name = "Ελευσίνα"
 in_basin = false
+
+# Αυτοί οι τρεις είναι μέσα, και η βροχή τους έρχεται ζωντανά: python -m rema collect --stations. Κέντρο BEYOND,
+# Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net, CC BY-SA 4.0. Πού είναι ο καθένας: mandra_history.toml.
+# openhi: η σειρά της βροχής, κάτω από το https://system.openhi.net/api/
+# every_minutes: κάθε πόσο γράφουν, από τις μετρήσεις του 2026.
+# publish_delay_minutes: όσο το known_after_minutes του mandra_poc.toml. Στις 24 και 26/12/2026 κάθε μέτρηση φαινόταν
+# 13 ως 26 λεπτά μετά. Σε δυνατή βροχή δεν το ξέρουμε.
+[[gauges]]
+id = "rema"
+name = "Ρέμα"
+in_basin = true
+openhi = "stations/8424/timeseriesgroups/907/timeseries/10305"
+every_minutes = 15
+publish_delay_minutes = 25
+
+[[gauges]]
+id = "ektropi"
+name = "Εκτροπή"
+in_basin = true
+openhi = "stations/8425/timeseriesgroups/906/timeseries/10283"
+every_minutes = 15
+publish_delay_minutes = 25
+
+[[gauges]]
+id = "komvos"
+name = "Κόμβος"
+in_basin = true
+openhi = "stations/8426/timeseriesgroups/905/timeseries/10294"
+every_minutes = 5              # ο κανόνας τα παίρνει σε δεκάλεπτα
+publish_delay_minutes = 25

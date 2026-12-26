@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import tomllib
 from bisect import bisect_right
-from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
@@ -16,12 +15,11 @@ from pathlib import Path
 from .history import DAY, Span, gaps
 from .model import ATHENS, Basin, Gauge, Level, Obs, Rules, Thresholds
 from .rules import BasinState, GaugeState, basin_state, ten_minute_rain
-from .sources.openhi import Series, between
+from .sources.openhi import Series, between, observations
 
 Look = tuple[datetime, BasinState | None]
 
 MINUTE = timedelta(minutes=1)
-TEN = 10 * MINUTE
 BROKEN = ("fault", "noise", "dropout")  # stage readings that cannot be water. Still water can
 
 
@@ -79,22 +77,6 @@ def load_lock(path: Path, basin: Basin) -> Lock:
         false_share=raw["fails_if"]["false_share_above"],
         data=raw["data"],
     )
-
-
-def observations(gauge: str, rain: Series, sum_below: timedelta) -> list[Obs]:
-    """The readings as the rule takes them. Each holds the rain since the reading before it.
-
-    Readings closer together than `sum_below` are added up in the ten minutes of the clock in which
-    they end. Any other one is spread over all the time since the one before, however long.
-    """
-    out: list[Obs] = []
-    slots: dict[datetime, float] = defaultdict(float)
-    for (before, _), (t, mm) in zip(rain, rain[1:]):
-        if t - before < sum_below:
-            slots[t + (datetime.min.replace(tzinfo=timezone.utc) - t) % TEN] += mm
-        else:
-            out.append(Obs(gauge, t, (t - before) // MINUTE, mm))
-    return sorted([*out, *(Obs(gauge, end, 10, mm) for end, mm in slots.items())], key=lambda o: o.end)
 
 
 class Past:

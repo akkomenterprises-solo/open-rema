@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from enum import IntEnum
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 ATHENS = ZoneInfo("Europe/Athens")
@@ -50,10 +51,20 @@ class Obs:
 
 
 @dataclass(frozen=True)
+class Live:
+    """How the rain of a gauge reaches us while it falls."""
+
+    path: str  # of its series, under https://system.openhi.net/api/
+    every: timedelta  # from one reading to the next
+    publish_delay: timedelta
+
+
+@dataclass(frozen=True)
 class Gauge:
     id: str
     name: str
     in_basin: bool
+    live: Live | None = None  # None: its readings come only from files
 
 
 @dataclass(frozen=True)
@@ -80,6 +91,10 @@ class Rules:
     publish_delay: timedelta
     fills_stream: tuple[RainOver, ...] = ()  # any one of these is HIGH too. The rule locked in poc.py has none
 
+    def delay_of(self, gauge: Gauge) -> timedelta:
+        """From a reading to the moment we see it."""
+        return gauge.live.publish_delay if gauge.live else self.publish_delay
+
 
 @dataclass(frozen=True)
 class Basin:
@@ -105,12 +120,17 @@ def load_basin(path: Path) -> Basin:
     def minutes(key: str) -> timedelta:
         return timedelta(minutes=r[key])
 
+    def live(g: dict[str, Any]) -> Live | None:
+        if "openhi" not in g:
+            return None
+        return Live(g["openhi"], timedelta(minutes=g["every_minutes"]), timedelta(minutes=g["publish_delay_minutes"]))
+
     lat, lon = raw["center"]
     return Basin(
         name=raw["name"],
         center=(float(lat), float(lon)),
         warning_area=raw["warning_area"],
-        gauges={g["id"]: Gauge(g["id"], g["name"], g["in_basin"]) for g in raw["gauges"]},
+        gauges={g["id"]: Gauge(g["id"], g["name"], g["in_basin"], live(g)) for g in raw["gauges"]},
         rules=Rules(
             watch=Thresholds(**r["watch"]),
             high=Thresholds(**r["high"]),
@@ -126,6 +146,11 @@ def load_basin(path: Path) -> Basin:
 def from_athens(text: str) -> datetime:
     """'2026-12-23 17:30' in Athens time -> UTC."""
     return datetime.fromisoformat(text).replace(tzinfo=ATHENS).astimezone(timezone.utc)
+
+
+def shown(t: datetime) -> str:
+    """UTC -> '23/12 17:30' in Athens time."""
+    return t.astimezone(ATHENS).strftime("%d/%m %H:%M")
 
 
 def load_rain_csv(path: Path, basin: Basin) -> list[Obs]:
