@@ -30,7 +30,7 @@ rain_10min_mm = 3
 rain_24h_mm = 60
 rain_10min_mm = 10
 
-# Κανένας ανοιχτός σταθμός δεν είναι μέσα στις δύο λεκάνες.
+# Κανένας από αυτούς τους τέσσερις δεν είναι μέσα στις δύο λεκάνες. Τρεις σταθμοί που είναι: mandra_history.toml.
 # Για Μάνδρα, Βίλια, Ελευσίνα: ΕΜΠ 2018, https://www.itia.ntua.gr/en/getfile/1785/2/documents/2018_EGU_MandraHydrology.pdf
 [[gauges]]
 id = "palaiokoundoura"

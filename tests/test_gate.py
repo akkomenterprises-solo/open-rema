@@ -1,17 +1,21 @@
+from dataclasses import replace
+from datetime import date
+
 import pytest
 
 from rema.gate import Case, Gate, floods_needed, judge, load_cases, load_gate, lower_bound
 from tests.conftest import ROOT
 
-GATE = Gate(0.95, 0.90, 0.50, 45, 5)
+BUILT_IT, DAY = date(2026, 12, 23), date(2030, 1, 1)
+GATE = Gate(0.95, 0.90, 0.50, 45, 5, (BUILT_IT,))
 
 
 def caught(n: int, lead: float = 60, confirmed: bool = True) -> list[Case]:
-    return [Case(f"λεκάνη {i % 6}", "caught", lead, confirmed) for i in range(n)]
+    return [Case(f"λεκάνη {i % 6}", DAY, "caught", lead, confirmed) for i in range(n)]
 
 
 def other(outcome: str, n: int) -> list[Case]:
-    return [Case("λεκάνη 0", outcome, None, True)] * n
+    return [Case("λεκάνη 0", DAY, outcome, None, True)] * n
 
 
 def test_exact_bound_matches_known_values():
@@ -32,7 +36,7 @@ def test_a_few_lucky_catches_do_not_open_the_gate():
         caught(29) + other("missed", 1),  # one lost flood: 46 are now needed
         caught(29) + other("false_alarm", 40),  # too many false alarms
         caught(29, lead=20),  # right, but too late to help
-        [Case("μία", "caught", 60, True)] * 29,  # proven in one place only
+        [Case("μία", DAY, "caught", 60, True)] * 29,  # proven in one place only
         caught(29, confirmed=False),  # nobody has confirmed them
         [],
     ],
@@ -41,6 +45,24 @@ def test_every_condition_can_keep_it_closed(cases):
     assert not judge(GATE, cases).open
 
 
-def test_the_shipped_files_load_and_stay_closed():
-    verdict = judge(load_gate(ROOT / "config/release_gate.toml"), load_cases(ROOT / "labels/verification.csv"))
-    assert not verdict.open
+def test_a_day_that_built_the_rule_never_counts():
+    built_it = [replace(c, day=BUILT_IT) for c in caught(40) + other("missed", 3) + caught(2, confirmed=False)]
+    assert judge(GATE, built_it).lines[:4] == judge(GATE, []).lines[:4]
+    assert judge(GATE, caught(29) + built_it).open
+
+
+def test_the_shipped_files_load_and_stay_closed(tmp_path):
+    gate, labels = load_gate(ROOT / "config/release_gate.toml"), ROOT / "labels/verification.csv"
+    assert not judge(gate, load_cases(labels)).open
+    sure = tmp_path / "confirmed.csv"
+    sure.write_text(labels.read_text(encoding="utf-8").replace("provisional", "confirmed"), encoding="utf-8")
+    (case,) = load_cases(sure)
+    assert case.confirmed and case.day == BUILT_IT
+    assert judge(gate, [case]).lines[0].startswith("[όχι] Πλημμύρες που πιάσαμε: 0 από 0.")
+
+
+def test_a_case_without_a_date_is_refused(tmp_path):
+    undated = tmp_path / "cases.csv"
+    undated.write_text("basin,onset_local,outcome,lead_minutes,status\nΜάνδρα,,caught,60,confirmed\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_cases(undated)

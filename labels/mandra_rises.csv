@@ -1,0 +1,31 @@
+flood,counts,station,rose,calm_utc,risen_utc,highest_utc,before_m,highest_m,rain,rain_missing_hours,rain_doubtful_hours,source,licence
+1,yes,Ρέμα,no,,,2021-12-28 16:30,,0.0,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+1,yes,Εκτροπή,yes,2021-12-28 22:30,2021-12-28 22:45,2021-12-28 23:45,0.08,0.52,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+1,yes,Κόμβος,no,,,2021-12-28 20:50,,0.2,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+2,yes,Ρέμα,no,,,2023-09-06 09:15,,0.1,yes,0.17,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+2,yes,Εκτροπή,yes,2023-09-06 15:15,2023-09-06 15:30,2023-09-06 15:45,0.04,0.58,yes,0.08,6.5,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+2,yes,Κόμβος,no,,,2023-09-06 14:40,,0.38,yes,0.35,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+3,yes,Ρέμα,no,,,2024-03-01 11:15,,0.06,yes,0.08,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+3,yes,Εκτροπή,yes,2024-03-01 13:00,2024-03-01 13:15,2024-03-01 13:45,0.02,0.56,zeros,0.0,24.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+3,yes,Κόμβος,no,,,2024-03-01 11:55,,0.24,yes,0.42,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+4,yes,Ρέμα,no,,,2024-04-19 17:20,,0.06,yes,0.08,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+4,yes,Εκτροπή,yes,2024-04-19 17:30,2024-04-19 17:45,2024-04-19 17:45,0.0,0.83,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+4,yes,Κόμβος,no,,,2024-04-19 17:35,,0.23,yes,0.17,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+5,yes,Ρέμα,no,,,2024-11-30 20:45,,0.07,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+5,yes,Εκτροπή,yes,2024-11-30 23:00,2024-11-30 23:15,2024-11-30 23:30,0.03,0.6,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+5,yes,Κόμβος,no,,,2024-11-30 22:50,,0.34,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+6,yes,Ρέμα,no,,,2025-12-04 15:45,,0.34,yes,20.25,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+6,yes,Εκτροπή,yes,2025-12-04 13:00,2025-12-04 13:15,2025-12-04 14:45,0.08,1.09,yes,12.75,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+6,yes,Κόμβος,no,,,2025-12-04 15:15,,0.3,yes,20.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+7,yes,Ρέμα,yes,2025-12-04 23:15,2025-12-04 23:30,2025-12-05 02:35,0.11,1.63,yes,10.75,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+7,yes,Εκτροπή,yes,2025-12-04 22:30,2025-12-04 22:45,2025-12-05 02:35,0.66,3.53,yes,6.25,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+7,yes,Κόμβος,yes,2025-12-04 22:45,2025-12-04 22:50,2025-12-05 02:55,0.13,2.0,yes,10.5,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+8,yes,Ρέμα,no,,,2026-01-21 13:00,,0.08,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+8,yes,Εκτροπή,yes,2026-01-21 14:20,2026-01-21 14:30,2026-01-21 15:30,0.04,0.76,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+8,yes,Κόμβος,no,,,2026-01-21 14:35,,0.25,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+9,yes,Ρέμα,no,,,2026-02-01 00:30,,0.02,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+9,yes,Εκτροπή,yes,2026-02-01 06:30,2026-02-01 06:45,2026-02-01 07:00,0.08,0.56,yes,0.75,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+9,yes,Κόμβος,no,,,2026-02-01 06:05,,0.14,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0
+10,no,Ρέμα,no,,,2026-12-23 18:15,,0.29,yes,0.0,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8424/",CC BY-SA 4.0
+10,no,Εκτροπή,yes,2026-12-23 17:50,2026-12-23 18:00,2026-12-23 18:30,0.07,1.28,yes,0.25,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8425/",CC BY-SA 4.0
+10,no,Κόμβος,yes,2026-12-23 17:20,2026-12-23 17:25,2026-12-23 18:40,0.0,0.72,yes,0.33,0.0,"Κέντρο BEYOND, Εθνικό Αστεροσκοπείο Αθηνών, https://system.openhi.net/stations/8426/",CC BY-SA 4.0

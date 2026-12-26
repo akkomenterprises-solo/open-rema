@@ -6,12 +6,15 @@ how many floods we caught, how many of our warnings were true, and how early the
 
 Small samples flatter: 5 floods caught out of 5 is not proof of 90%. We therefore judge
 the lower confidence bound, not the raw ratio.
+
+A rule cannot be judged by the days that shaped it, so those never count here.
 """
 from __future__ import annotations
 
 import csv
 import tomllib
 from dataclasses import dataclass
+from datetime import date
 from math import comb
 from pathlib import Path
 from statistics import median
@@ -24,11 +27,13 @@ class Gate:
     min_alerts_true: float
     min_median_lead_minutes: float
     min_basins: int
+    built_the_rule: tuple[date, ...]
 
 
 @dataclass(frozen=True)
 class Case:
     basin: str
+    day: date
     outcome: str  # caught | missed | false_alarm
     lead_minutes: float | None
     confirmed: bool
@@ -61,7 +66,8 @@ def floods_needed(target: float, missed: int, confidence: float) -> int:
 
 
 def load_gate(path: Path) -> Gate:
-    return Gate(**tomllib.loads(path.read_text(encoding="utf-8")))
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    return Gate(**{**raw, "built_the_rule": tuple(raw["built_the_rule"])})
 
 
 def load_cases(path: Path) -> list[Case]:
@@ -69,6 +75,7 @@ def load_cases(path: Path) -> list[Case]:
         return [
             Case(
                 basin=row["basin"],
+                day=date.fromisoformat(row["onset_local"][:10]),  # without a date it could be a day that never counts
                 outcome=row["outcome"],
                 lead_minutes=float(row["lead_minutes"]) if row["lead_minutes"] else None,
                 confirmed=row["status"] == "confirmed",
@@ -78,7 +85,8 @@ def load_cases(path: Path) -> list[Case]:
 
 
 def judge(gate: Gate, cases: list[Case]) -> Verdict:
-    sure = [c for c in cases if c.confirmed]
+    judging = [c for c in cases if c.day not in gate.built_the_rule]
+    sure = [c for c in judging if c.confirmed]
     caught = [c for c in sure if c.outcome == "caught"]
     missed = sum(c.outcome == "missed" for c in sure)
     false_alarms = sum(c.outcome == "false_alarm" for c in sure)
@@ -113,7 +121,9 @@ def judge(gate: Gate, cases: list[Case]) -> Verdict:
     if caught_low < gate.min_floods_caught:
         need = floods_needed(gate.min_floods_caught, missed, gate.confidence)
         lines.append(f"Με {missed} χαμένες πλημμύρες χρειάζονται συνολικά {need} επιβεβαιωμένες.")
-    waiting = len(cases) - len(sure)
+    waiting = len(judging) - len(sure)
     if waiting:
         lines.append(f"Περιμένουν επιβεβαίωση: {waiting}.")
+    if len(cases) > len(judging):
+        lines.append(f"Δεν μετράνε ποτέ, γιατί με αυτές φτιάχτηκε ο κανόνας: {len(cases) - len(judging)}.")
     return Verdict(open=all(ok for ok, _ in checks), lines=tuple(lines))

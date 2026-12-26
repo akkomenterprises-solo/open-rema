@@ -75,8 +75,8 @@ EVENT = ROOT / "private" / "2026-12-23_mandra.csv"
 
 @pytest.mark.skipif(not EVENT.exists(), reason="οι μετρήσεις του ΕΑΑ δεν μπαίνουν στο δημόσιο repo")
 def test_the_storm_of_23_december_2026(capsys):
-    main([*CONFIG, "replay", str(EVENT), "--onset", "2026-12-23 21:00"])
+    main([*CONFIG, "replay", str(EVENT), "--onset", "2026-12-23 20:00"])
     printed = capsys.readouterr().out
-    assert "ΠΡΟΣΟΧΗ: 23/12 17:40, 200 λεπτά πριν" in printed
-    assert "ΥΨΗΛΟ: 23/12 19:50, 70 λεπτά πριν" in printed
+    assert "ΠΡΟΣΟΧΗ: 23/12 17:40, 140 λεπτά πριν" in printed
+    assert "ΥΨΗΛΟ: 23/12 19:50, 10 λεπτά πριν" in printed
     assert "σιωπή από τις 18:30" in printed

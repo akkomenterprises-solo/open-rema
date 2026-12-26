@@ -142,6 +142,23 @@ def cmd_import_page(args: argparse.Namespace, basin: Basin) -> int:
     return 0
 
 
+def cmd_history(args: argparse.Namespace, basin: Basin) -> int:
+    from . import history, history_report  # only here: the live recorder must not depend on them
+
+    if not (args.files / "openhi").is_dir():
+        print(f"Δεν βρέθηκαν αρχεία σταθμών στο {args.files}. Από πού κατεβαίνουν: config/{args.basin}_history.toml")
+        return 1
+    settings = history.load_settings(args.config, args.basin)
+    rises, quality = (args.out / f"{args.basin}_{name}.csv" for name in ("rises", "quality"))
+    try:
+        for line in history_report.run(settings, args.files, rises, quality, args.files / f"{args.basin}_rain.csv"):
+            print(line)
+    except PermissionError as error:
+        print(f"Δεν γράφτηκε το {error.filename}. Αν είναι ανοιχτό στο Excel, κλείσ' το και ξανατρέξε την εντολή.")
+        return 1
+    return 0
+
+
 def cmd_gate(args: argparse.Namespace, basin: Basin) -> int:
     verdict = gate.judge(gate.load_gate(args.config / "release_gate.toml"), gate.load_cases(args.cases))
     print("\n".join(verdict.lines))
@@ -168,7 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("replay", help="παίξε ένα παλιό επεισόδιο σαν να συμβαίνει τώρα")
     r.add_argument("file", type=Path, help="CSV με τη βροχή")
-    r.add_argument("--onset", help="πότε φούσκωσε το ρέμα, π.χ. '2026-12-23 21:00'")
+    r.add_argument("--onset", help="πότε φούσκωσε το ρέμα, π.χ. '2026-12-23 20:00'")
     r.set_defaults(run=cmd_replay)
 
     i = sub.add_parser("import-page", help="διάβασε μια αποθηκευμένη σελίδα σταθμού του meteo.gr")
@@ -176,6 +193,11 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--gauge", required=True, help="id του σταθμού από το αρχείο της λεκάνης")
     i.add_argument("--out", type=Path, required=True, help="CSV, μέσα στον φάκελο private")
     i.set_defaults(run=cmd_import_page)
+
+    h = sub.add_parser("history", help="ποιότητα των σταθμών με στάθμη και τα μεγάλα φουσκώματα, από κατεβασμένα αρχεία")
+    h.add_argument("--files", type=Path, default=Path("data/beyond"), help="φάκελος με τα αρχεία των σταθμών")
+    h.add_argument("--out", type=Path, default=Path("labels"), help="φάκελος για τη λίστα και τα ύποπτα διαστήματα")
+    h.set_defaults(run=cmd_history)
 
     g = sub.add_parser("gate", help="έχουμε δικαίωμα να ειδοποιούμε κόσμο;")
     g.add_argument("--cases", type=Path, default=Path("labels/verification.csv"))
