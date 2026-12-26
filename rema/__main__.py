@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import difflib
 import io
 import sys
 import time
@@ -159,6 +160,32 @@ def cmd_history(args: argparse.Namespace, basin: Basin) -> int:
     return 0
 
 
+def cmd_poc(args: argparse.Namespace, basin: Basin) -> int:
+    from . import history, poc, poc_report  # only here: the live recorder must not depend on them
+
+    lock = poc.load_lock(args.config / f"{args.basin}_poc.toml", basin)
+    changed = poc_report.not_as_locked(lock, args.files)
+    if changed:
+        print(f"Λείπουν ή άλλαξαν αρχεία που κλείδωσαν, στο {args.files}: {', '.join(changed)}. Ο κανόνας δεν έτρεξε.")
+        return 1
+    settings = history.load_settings(args.config, args.basin)
+    wet, rises, kept = (args.files / f"{args.basin}_rain.csv", args.labels / f"{args.basin}_rises.csv", args.out / f"{args.basin}_poc.md")
+    table = "\n".join(poc_report.table(lock, settings, args.files, wet, rises)) + "\n"
+    print(table)
+    if not kept.exists():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(table, encoding="utf-8", newline="\n")
+        print(f"Γράφτηκε για πρώτη φορά: {kept.as_posix()}")
+        return 0
+    first = kept.read_text(encoding="utf-8")
+    if table == first:
+        print(f"Ίδιος με τον πίνακα της πρώτης φοράς: {kept.as_posix()}")
+        return 0
+    print(f"ΔΙΑΦΕΡΕΙ από τον πίνακα της πρώτης φοράς, που δεν άλλαξε: {kept.as_posix()}")
+    print("\n".join(x for x in difflib.unified_diff(first.splitlines(), table.splitlines(), lineterm="", n=0) if x[:2] not in ("--", "++", "@@")))
+    return 1
+
+
 def cmd_gate(args: argparse.Namespace, basin: Basin) -> int:
     verdict = gate.judge(gate.load_gate(args.config / "release_gate.toml"), gate.load_cases(args.cases))
     print("\n".join(verdict.lines))
@@ -198,6 +225,12 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--files", type=Path, default=Path("data/beyond"), help="φάκελος με τα αρχεία των σταθμών")
     h.add_argument("--out", type=Path, default=Path("labels"), help="φάκελος για τη λίστα και τα ύποπτα διαστήματα")
     h.set_defaults(run=cmd_history)
+
+    q = sub.add_parser("poc", help="θα είχε χτυπήσει έγκαιρα ο κανόνας στα παλιά φουσκώματα;")
+    q.add_argument("--files", type=Path, default=Path("data/beyond"), help="φάκελος με τα αρχεία των σταθμών")
+    q.add_argument("--labels", type=Path, default=Path("labels"), help="φάκελος με τη λίστα των φουσκωμάτων")
+    q.add_argument("--out", type=Path, default=Path("results"), help="φάκελος για τον πίνακα της πρώτης φοράς")
+    q.set_defaults(run=cmd_poc)
 
     g = sub.add_parser("gate", help="έχουμε δικαίωμα να ειδοποιούμε κόσμο;")
     g.add_argument("--cases", type=Path, default=Path("labels/verification.csv"))
