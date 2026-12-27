@@ -1,0 +1,2 @@
+# Το cmd.exe θέλει γραμμές των Windows, και στο zip που κατεβάζει κάποιος από το GitHub
+*.cmd text eol=crlf
