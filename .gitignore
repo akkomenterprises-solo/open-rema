@@ -4,6 +4,9 @@
 # Ό,τι γράφει ο καταγραφέας
 /data/
 
+# Η Python που κατεβάζει το setup/recorder.cmd
+/python/
+
 __pycache__/
 *.egg-info/
 .pytest_cache/

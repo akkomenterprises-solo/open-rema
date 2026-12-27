@@ -55,7 +55,7 @@ def rain_series(page: str, gauge: str) -> list[Obs]:
     minutes = round(24 * 60 / (len(heights) - 1))
     end = datetime.fromisoformat(f"{day[0]} {clock[-1]}").replace(tzinfo=ATHENS).astimezone(timezone.utc)
 
-    series = [
+    points = [
         Obs(
             gauge=gauge,
             end=end - timedelta(minutes=minutes * (len(heights) - 1 - i)),
@@ -64,11 +64,13 @@ def rain_series(page: str, gauge: str) -> list[Obs]:
             rain_mm=round(round((height - y) * top / height / 0.2) * 0.2, 1),
         )
         for i, y in enumerate(heights)
-    ][1:]  # the first point belongs to the interval before the graph starts
+    ]
+    series = points[1:]  # the first point belongs to the interval before the graph starts
 
     total = float(printed[0])
     midnight = end.astimezone(ATHENS).replace(hour=0, minute=0)
-    sums = (sum(o.rain_mm for o in series), sum(o.rain_mm for o in series if o.end > midnight))
+    # the page counts that first point too, which shows only when it was raining 24 hours ago
+    sums = tuple(sum(o.rain_mm for o in s) for s in (points, series, [o for o in series if o.end > midnight]))
     if all(abs(s - total) > 0.3 for s in sums):
         raise ValueError(f"Το γράφημα δίνει {sums[0]:.1f} mm αλλά η σελίδα γράφει {total} mm.")
     return series

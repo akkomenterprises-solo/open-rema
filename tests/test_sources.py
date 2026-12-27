@@ -127,6 +127,13 @@ def test_station_graph_becomes_measurements():
     assert series[-1].end == datetime(2030, 1, 1, 21, 30, tzinfo=timezone.utc)
 
 
+def test_a_graph_that_begins_in_the_rain_adds_up_with_its_first_point():
+    # Seen on 25 December 2026 on all four stations: it had been raining 24 hours before.
+    amounts = [1.0] + [0.0] * 99 + [2.0] + [0.0] * 44
+    series = noa_page.rain_series(station_page(amounts, 3.0), "vlychada")
+    assert (len(series), [o.rain_mm for o in series if o.rain_mm]) == (144, [2.0])
+
+
 def test_a_graph_that_does_not_add_up_is_refused():
     with pytest.raises(ValueError, match="γράφει 50.0 mm"):
         noa_page.rain_series(station_page([0.0] * 100 + [5.0] + [0.0] * 44, 50.0), "vlychada")
