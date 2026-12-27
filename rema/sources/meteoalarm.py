@@ -32,9 +32,13 @@ class Warning:
         return COLOURS.get(self.level, str(self.level))
 
 
+def _value(parameters: list[dict[str, str]], name: str) -> str:
+    return next((p["value"] for p in parameters if p["valueName"] == name), "0")
+
+
 def _number(parameters: list[dict[str, str]], name: str) -> int:
     """'2; Yellow; Moderate' -> 2"""
-    return next((int(p["value"].split(";")[0]) for p in parameters if p["valueName"] == name), 0)
+    return int(_value(parameters, name).split(";")[0])
 
 
 def parse(body: bytes, area: str) -> list[Warning]:
@@ -54,12 +58,12 @@ def parse(body: bytes, area: str) -> list[Warning]:
             codes = {g["value"] for x in info["area"] for g in x["geocode"]}
             if not info["language"].startswith("el") or area not in codes:
                 continue
-            kind = _number(info["parameter"], "awareness_type")
+            in_the_feed = _value(info["parameter"], "awareness_type")
             found.append(
                 Warning(
                     id=a["identifier"],
                     area=info["area"][0]["areaDesc"],
-                    kind=KINDS.get(kind, f"τύπος {kind}"),
+                    kind=KINDS.get(_number(info["parameter"], "awareness_type"), f"τύπος {in_the_feed}"),
                     level=_number(info["parameter"], "awareness_level"),
                     onset=datetime.fromisoformat(info["onset"]),
                     expires=datetime.fromisoformat(info["expires"]),

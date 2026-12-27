@@ -7,6 +7,7 @@ import difflib
 import io
 import sys
 import time
+import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -64,11 +65,26 @@ def collect_stations(store: Store, basin: Basin, now: datetime, get: Callable[[s
     return lines
 
 
+def tell(store: Store, basin: Basin, db: Path) -> None:
+    """Let our own phone know what is new. The recorder has done its work by now, and nothing here may stop it."""
+    try:
+        from . import phone  # only here: the live recorder must not depend on any of this
+
+        if channel := phone.channel(db):
+            from . import outbox
+
+            for line in outbox.step(store, basin, utc_now(), channel):
+                print(line, flush=True)
+    except Exception as error:  # noqa: BLE001
+        print(f"{shown(utc_now())}  κινητό: ΑΠΟΤΥΧΙΑ, {error}", flush=True)
+
+
 def cmd_collect(args: argparse.Namespace, basin: Basin) -> int:
     store, collect = Store(args.db), collect_stations if args.stations else collect_once
     while True:
         now = utc_now()
         print("\n".join(collect(store, basin, now)), flush=True)
+        tell(store, basin, args.db)
         if not args.every:
             return 0 if any((a := store.last_attempt(s)) and a[:2] == (now, True) for s in store.sources()) else 1
         time.sleep(args.every * 60)
@@ -127,6 +143,50 @@ def cmd_today(args: argparse.Namespace, basin: Basin) -> int:
         print("  Οι τοπικές καταιγίδες συχνά δεν φαίνονται στα σενάρια.")
     else:
         print("Σενάρια βροχής: χωρίς εικόνα, δεν έχει πετύχει καμία λήψη. Τρέξε: python -m rema collect")
+    return 0
+
+
+def cmd_alert(args: argparse.Namespace, basin: Basin) -> int:
+    from . import phone, rehearsal  # only here: the live recorder must not depend on them
+
+    now = utc_now()
+    store = rehearsal.made_up_high(basin, now) if args.example else Store(args.db)
+    if not store.sources():
+        print("Δεν έχει γραφτεί τίποτα ακόμη. Τρέξε πρώτα: python -m rema collect")
+        return 1
+    if args.example:
+        print("ΦΤΙΑΧΤΗ ΒΡΟΧΗ. Δεν είναι αυτό που γράφει τώρα ο καταγραφέας.\n")
+    print("\n".join(rehearsal.show(store, basin, now)))
+    print("Δεν στάλθηκε τίποτα." + ("" if phone.KEY.exists() else " Χωρίς κλειδί για το κινητό δεν στέλνει ούτε ο καταγραφέας."))
+    return 0
+
+
+def cmd_phone(args: argparse.Namespace, basin: Basin) -> int:
+    from . import alerts, phone  # only here: the live recorder must not depend on them
+
+    if args.new:
+        try:
+            topic = phone.new_key()
+        except FileExistsError:
+            print(f"Υπάρχει ήδη κλειδί στο {phone.KEY.as_posix()} και δεν άλλαξε.")
+            return 1
+        print(f"Το θέμα σου στο ntfy:\n\n  {topic}\n")
+        print("Όποιος το ξέρει διαβάζει τα μηνύματα και μπορεί να στείλει και δικά του. Μην το δώσεις σε κανέναν.")
+        print(f"Γράφτηκε στο {phone.KEY.as_posix()}, που το git το αγνοεί.\n")
+        print("Από την επόμενη λήψη και μετά τα μηνύματα φεύγουν μόνα τους.")
+        print("Για να σταματήσουν, σβήσε αυτό το αρχείο. Θα έρθει ένα τελευταίο, ότι σώπασε ο υπολογιστής.")
+        print("Τα βήματα για το κινητό είναι στο README.md, «Μηνύματα στο δικό μας κινητό».")
+        return 0
+    try:
+        channel = phone.channel(phone.RECORDER)
+        if channel is None:
+            print("Δεν έφυγε τίποτα, γιατί δεν υπάρχει κλειδί για το κινητό. Φτιάξ' το: python -m rema phone --new")
+            return 1
+        channel.send(uuid.uuid4().hex, alerts.trial(utc_now()))
+    except Exception as error:  # noqa: BLE001
+        print(f"Μάλλον δεν έφυγε: {error}. Μόνο του δεν ξαναδοκιμάζει, τρέξε πάλι την εντολή.")
+        return 1
+    print("Έφυγε μία δοκιμή. Αν δεν φάνηκε ή δεν χτύπησε, δες τα βήματα στο README.md, «Μηνύματα στο δικό μας κινητό».")
     return 0
 
 
@@ -250,6 +310,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(run=cmd_status)
 
     sub.add_parser("today", help="τι λένε τώρα η ΕΜΥ, ο κανόνας και τα σενάρια").set_defaults(run=cmd_today)
+
+    a = sub.add_parser("alert", help="τι θα έφευγε τώρα για το δικό μας κινητό. Το δείχνει, δεν το στέλνει")
+    a.add_argument("--example", action="store_true", help="με φτιαχτή βροχή που βγάζει ΥΨΗΛΟ")
+    a.set_defaults(run=cmd_alert)
+
+    f = sub.add_parser("phone", help="το δικό μας κινητό: φτιάξε το κλειδί του, ή στείλε του μία δοκιμή")
+    which = f.add_mutually_exclusive_group(required=True)
+    which.add_argument("--new", action="store_true", help="φτιάξε κλειδί. Από την επόμενη λήψη φεύγουν μηνύματα")
+    which.add_argument("--test", action="store_true", help="στείλε τώρα ένα μήνυμα δοκιμής")
+    f.set_defaults(run=cmd_phone)
 
     r = sub.add_parser("replay", help="παίξε ένα παλιό επεισόδιο σαν να συμβαίνει τώρα")
     r.add_argument("file", type=Path, help="CSV με τη βροχή")

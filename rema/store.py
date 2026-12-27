@@ -120,6 +120,13 @@ class Store:
         row = self.db.execute("SELECT MAX(at) FROM attempts WHERE source = ? AND ok = 1", (source,)).fetchone()
         return datetime.fromisoformat(row[0]) if row[0] else None
 
+    def attempted(self, after: datetime, upto: datetime) -> list[datetime]:
+        """Every moment after `after` and up to `upto` at which we asked some source, the latest first."""
+        rows = self.db.execute(
+            "SELECT DISTINCT at FROM attempts WHERE at > ? AND at <= ? ORDER BY at DESC", (after.isoformat(), upto.isoformat())
+        )
+        return [datetime.fromisoformat(r[0]) for r in rows]
+
     def gaps(self, source: str, longer_than: timedelta, now: datetime) -> list[tuple[datetime, datetime]]:
         """Stretches without a single successful fetch."""
         times = [
