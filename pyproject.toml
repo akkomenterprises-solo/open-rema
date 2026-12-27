@@ -13,6 +13,7 @@ dependencies = ["tzdata; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 dev = ["pytest", "mypy"]
+map = ["rasterio>=1.4"]
 
 [project.scripts]
 rema = "rema.__main__:main"
@@ -27,3 +28,7 @@ pythonpath = ["."]
 [tool.mypy]
 strict = true
 files = ["rema"]
+
+[[tool.mypy.overrides]]
+module = "rasterio.*"
+ignore_missing_imports = true

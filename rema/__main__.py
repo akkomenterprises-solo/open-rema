@@ -286,6 +286,30 @@ def cmd_limit(args: argparse.Namespace, basin: Basin) -> int:
     return 0
 
 
+def cmd_basins(args: argparse.Namespace, basin: Basin) -> int:
+    from . import basin_map  # only here: the live recorder must not depend on it
+
+    settings = basin_map.load_settings(args.config / f"{args.basin}_map.toml")
+    heights, streams = args.files / settings.heights, args.files / settings.openstreetmap
+    if missing := [f.name for f in (heights, streams) if not f.exists()]:
+        print(f"Λείπουν από το {args.files}: {', '.join(missing)}. Από πού κατεβαίνουν: config/{args.basin}_map.toml")
+        return 1
+    try:
+        land = basin_map.load_heights(heights, settings.box)
+    except ModuleNotFoundError:
+        print('Τα υψόμετρα τα διαβάζει το rasterio, και λείπει. Τρέξε: python -m pip install -e ".[map]"')
+        return 1
+    osm = basin_map.load_openstreetmap(streams)
+    found = basin_map.work_out(settings, land, osm)
+    print("\n".join(basin_map.report(settings, found)))
+    picture, shapes = (args.out / f"{args.basin}_basins.{kind}" for kind in ("svg", "geojson"))
+    args.out.mkdir(parents=True, exist_ok=True)
+    picture.write_text(basin_map.picture(settings, found, osm), encoding="utf-8", newline="\n")
+    shapes.write_text(basin_map.geojson(settings, found), encoding="utf-8", newline="\n")
+    print(f"\nΟ χάρτης: {picture.as_posix()}\nΤα όρια, για πρόγραμμα χαρτών: {shapes.as_posix()}")
+    return 0
+
+
 def cmd_gate(args: argparse.Namespace, basin: Basin) -> int:
     verdict = gate.judge(gate.load_gate(args.config / "release_gate.toml"), gate.load_cases(args.cases))
     print("\n".join(verdict.lines))
@@ -344,6 +368,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.set_defaults(run=cmd_poc)
 
     sub.add_parser("limit", help="πόση βροχή γεμίζει το ρέμα, από το μοντέλο").set_defaults(run=cmd_limit)
+
+    b = sub.add_parser("basins", help="οι λεκάνες πάνω από την πόλη: εμβαδόν, κλίση, χρόνος του νερού, χάρτης")
+    b.add_argument("--files", type=Path, default=Path("data/map"), help="φάκελος με τα υψόμετρα και το OpenStreetMap")
+    b.add_argument("--out", type=Path, default=Path("results"), help="φάκελος για τον χάρτη")
+    b.set_defaults(run=cmd_basins)
 
     g = sub.add_parser("gate", help="έχουμε δικαίωμα να ειδοποιούμε κόσμο;")
     g.add_argument("--cases", type=Path, default=Path("labels/verification.csv"))

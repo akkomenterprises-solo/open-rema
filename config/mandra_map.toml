@@ -1,0 +1,68 @@
+# Οι δύο λεκάνες πάνω από τη Μάνδρα, για το python -m rema basins.
+# Κάθε αριθμός γράφει από πού βγήκε. Ό,τι είναι δική μας υπόθεση, το λέει.
+#
+# Τα δύο αρχεία κατεβαίνουν μία φορά, στο data/map/, και μένουν έξω από το git. Τα δικά μας είναι της 27/12/2026.
+#
+# Υψόμετρα, Copernicus DEM GLO-30, 32 MB. Άδεια: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+#   https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N38_00_E023_00_DEM/Copernicus_DSM_COG_10_N38_00_E023_00_DEM.tif
+# Ρέματα, αγωγοί, δρόμοι και πόλεις, OpenStreetMap, 2,5 MB. Άδεια ODbL: https://www.openstreetmap.org/copyright
+#   https://overpass-api.de/api/interpreter?data=[out:json][timeout:60];(way[waterway](38.03,23.32,38.22,23.60);way[highway~'^(motorway|trunk|primary|secondary)$'](38.03,23.32,38.22,23.60);way[landuse=residential](38.03,23.32,38.22,23.60);node[place~'^(town|village|city)$'](38.03,23.32,38.22,23.60););out body geom;
+heights = "Copernicus_DSM_COG_10_N38_00_E023_00_DEM.tif"
+openstreetmap = "openstreetmap_mandra.json"
+
+box = [38.04, 23.36, 38.135, 23.55]   # νότος, δύση, βορράς, ανατολή. Με μεγαλύτερο κομμάτι τα εμβαδά δεν αλλάζουν
+cut_m = 20                            # υπόθεση: πόσο βαθιά χαράζονται τα ρέματα. Από 2 ως 50 m τα εμβαδά αλλάζουν ως 0,1 km²
+conduit = [1347846081, 1347846084]    # ο αγωγός που από το 2020 στέλνει την Αγία Αικατερίνη στις Σούρες, στο OpenStreetMap
+
+# outlet: ως πού μετράμε. published_km2: τα δημοσιευμένα εμβαδά, με αυτή τη σειρά:
+#   Andreadakis κ.ά. 2020, https://doi.org/10.3390/rs12244183, ως εκεί που σμίγουν τα δύο ρέματα
+#   Varlas κ.ά. 2019, https://mdpi.com/2072-4292/11/1/45, που λέει ότι σμίγουν στη νοτιοανατολική άκρη της πόλης
+# Και οι δύο μετρούν ως το παλιό σημείο. Σήμερα τα ρέματα σμίγουν 1,5 km πιο πάνω, εκεί που βγαίνει ο αγωγός.
+[[streams]]
+name = "Σούρες"
+outlet = [38.080764, 23.495777]       # OpenStreetMap, way 477191838: το τελευταίο σημείο πριν τον αγωγό
+published_km2 = [20.4, 23.0]
+label = [38.1107, 23.4512]             # πού γράφεται το όνομα στον χάρτη
+
+[[streams]]
+name = "Αγία Αικατερίνη"
+outlet = [38.0799145, 23.4805364]     # OpenStreetMap, way 1347846081: η δυτική άκρη, εκεί που αρχίζει ο αγωγός
+published_km2 = [22.8, 22.0]
+label = [38.0655, 23.455]
+
+# Σταθμοί. Για τους τρεις πρώτους η θέση είναι από τη σελίδα τους, π.χ. https://system.openhi.net/stations/8424/
+[[places]]
+name = "Ρέμα"
+at = [38.098118, 23.456293]
+label = "below"                       # από ποια πλευρά γράφεται το όνομα στον χάρτη
+
+[[places]]
+name = "Εκτροπή"
+at = [38.080206, 23.48023]
+label = "left"
+
+[[places]]
+name = "Κόμβος"
+at = [38.072345, 23.509526]
+
+# Για τους άλλους τέσσερις ξέρουμε μόνο το χωριό ή την πόλη που γράφει το όνομά τους.
+[[places]]
+name = "Μάνδρα-Παλαιοκούνδουρα"
+at = [38.10439, 23.41781]             # https://www.wikidata.org/wiki/Q12879318
+only_village = true
+label = "left"
+
+[[places]]
+name = "Βλυχάδα"
+at = [38.0273, 23.4366]               # https://www.geonames.org/9036830
+only_village = true
+
+[[places]]
+name = "Βίλια"
+at = [38.16798, 23.33719]             # OpenStreetMap
+only_village = true
+
+[[places]]
+name = "Ελευσίνα"
+at = [38.04761, 23.53487]             # OpenStreetMap
+only_village = true

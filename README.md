@@ -12,8 +12,9 @@
 - Έχει λίστα με τα φουσκώματα στη Μάνδρα από το 2021, από τρεις σταθμούς που μετρούν βροχή και στάθμη.
 - **Ο κανόνας δοκιμάστηκε πάνω τους και απέτυχε.** Σε έξι χρόνια το «υψηλό» δεν άναψε ποτέ, ούτε πριν από το μεγαλύτερο φούσκωμα, στις 5 Δεκεμβρίου 2025. Το «προσοχή» είχε ανάψει 30 λεπτά πριν αρχίσει το πρώτο μεγάλο φούσκωμα και τρεισήμισι ώρες πριν από το δεύτερο. Πότε θα λέγαμε ότι απέτυχε είχε γραφτεί από πριν. Σε μία σελίδα: [results/mandra_sheet.pdf](results/mandra_sheet.pdf). Όλος ο πίνακας: [results/mandra_poc.md](results/mandra_poc.md).
 - Μετά από αυτό απέκτησε ένα απλό μοντέλο που υπολογίζει πόση βροχή γεμίζει το ρέμα: με βρεγμένο έδαφος μπορεί να φτάνουν 45 mm σε 3 ώρες ή 75 mm σε 24. Το «υψηλό» βγαίνει πια και τότε. Δεν ξέρουμε ακόμη πόσο συχνά πετυχαίνει, και θα βγαίνει και άδικα.
-- Παίρνει ζωντανά τη βροχή από τρεις σταθμούς μέσα στη λεκάνη, και ο κανόνας τρέχει πάνω της τώρα. Όταν όλα πάνε καλά, ό,τι πέφτει το βλέπει 18 ως 33 λεπτά μετά.
-- Δεν έχει ακόμη όρια λεκάνης, χάρτη ή ειδοποιήσεις.
+- Παίρνει ζωντανά τη βροχή από τρεις σταθμούς πάνω στα δύο ρέματα, και ο κανόνας τρέχει πάνω της τώρα. Όταν όλα πάνε καλά, ό,τι πέφτει το βλέπει 18 ως 33 λεπτά μετά.
+- Ξέρει από πού έρχεται το νερό. Κάθε ρέμα μαζεύει τη βροχή από περίπου 19 km², και με υπολογισμό το νερό κατεβαίνει σε 1 ως 3 ώρες, σε μεγάλη πλημμύρα ίσως και πιο γρήγορα.
+- Δεν έχει ακόμη ειδοποιήσεις για τον κόσμο. Μήνυμα μπορεί να στέλνει μόνο σε ένα κινητό, το δικό μας.
 
 ## Ξεκίνα
 
@@ -22,7 +23,7 @@
 ```
 python -m pip install -e .
 python -m rema collect                        # μία λήψη, προειδοποιήσεις και σενάρια
-python -m rema collect --stations             # μία λήψη, η βροχή από τους σταθμούς μέσα στη λεκάνη
+python -m rema collect --stations             # μία λήψη, η βροχή από τους τρεις σταθμούς στα ρέματα
 python -m rema today                          # τι λένε τώρα η ΕΜΥ, ο κανόνας και τα σενάρια
 python -m rema status                         # πού υπάρχουν κενά
 python -m rema alert                          # τι θα έφευγε τώρα στο δικό μας κινητό, χωρίς να φύγει
@@ -71,6 +72,19 @@ python -m rema limit
 
 Δείχνει για κάθε ρέμα πόσα mm το γεμίζουν όταν πέφτουν σε 1, 3, 6, 12 ή 24 ώρες, με βρεγμένο και με στεγνό έδαφος. Είναι υπολογισμός, όχι μέτρηση, γι' αυτό βγαίνει εύρος. Από πού ήρθε κάθε αριθμός το γράφει το `config/mandra.toml`.
 
+### Από πού έρχεται το νερό
+
+```
+python -m pip install -e ".[map]"             # μία φορά, για να διαβάζει τα υψόμετρα
+python -m rema basins
+```
+
+Μετρά στον χάρτη τις δύο λεκάνες πάνω από την πόλη: πόσο μεγάλες είναι, πόσο απότομες, σε πόση ώρα φτάνει το νερό και ποιοι σταθμοί είναι μέσα. Θέλει δύο αρχεία στο `data/map/`, που κατεβαίνουν μία φορά. Από πού, το γράφει το `config/mandra_map.toml`.
+
+![Οι λεκάνες στις Σούρες και στην Αγία Αικατερίνη, πάνω από τη Μάνδρα, με τα ρέματα, τον αγωγό του 2020 και τους σταθμούς](results/mandra_basins.svg)
+
+Δεν είναι χάρτης κινδύνου. Τα όρια υπάρχουν και για πρόγραμμα χαρτών, στο [results/mandra_basins.geojson](results/mandra_basins.geojson).
+
 ### Μηνύματα στο δικό μας κινητό
 
 Ο καταγραφέας μπορεί να στέλνει μήνυμα σε ένα κινητό Android, το δικό μας: όταν βγαίνει ή ανεβαίνει προειδοποίηση της ΕΜΥ για την Αττική, όταν ανάβει ο κανόνας και όταν μένουμε χωρίς εικόνα. Χωρίς κλειδί δεν στέλνει τίποτα.
@@ -109,9 +123,11 @@ python -m rema limit
 | [Open-Meteo](https://open-meteo.com/en/terms) | Δωρεάν για μη εμπορική χρήση, CC BY 4.0 |
 | [MeteoAlarm](https://feeds.meteoalarm.org), προειδοποιήσεις ΕΜΥ | Πάντα με αναφορά στην πηγή. Οι όροι αναδιανομής μένει να ελεγχθούν |
 | [Εθνικό Αστεροσκοπείο / meteo.gr](https://www.meteo.gr/terms.cfm) | Αναδημοσίευση μόνο με συναίνεση. Οι μετρήσεις μένουν στον φάκελο `private/`, που το git αγνοεί |
-| [Εθνικό Αστεροσκοπείο / BEYOND](https://system.openhi.net), σταθμοί Ρέμα, Εκτροπή, Κόμβος | [CC BY-SA 4.0](https://openhi.net/licence/). Οι λίστες `labels/mandra_*.csv` και ο πίνακας `results/mandra_poc.md` βγαίνουν από αυτούς και έχουν την ίδια άδεια. Πόσο συχνά μπορούμε να ρωτάμε δεν το βρήκαμε γραμμένο. Ρωτάμε κάθε 15 λεπτά, ως 6 αιτήματα τη φορά |
+| [Εθνικό Αστεροσκοπείο / BEYOND](https://system.openhi.net), σταθμοί Ρέμα, Εκτροπή, Κόμβος | [CC BY-SA 4.0](https://openhi.net/licence/). Την ίδια άδεια έχουν οι λίστες `labels/mandra_*.csv` και ό,τι είναι στο `results/`, εκτός από το `mandra_basins.geojson`. Πόσο συχνά μπορούμε να ρωτάμε δεν το βρήκαμε γραμμένο. Ρωτάμε κάθε 15 λεπτά, ως 6 αιτήματα τη φορά |
 | [Οι ίδιοι σταθμοί ως τις 13/2/2025](https://data.climpact.gr/en/dataset/a21199f3-d17d-4af9-9bc7-9ec4ba8bfd6f) | CC BY 4.0 |
 | [Varlas κ.ά. (2019)](https://mdpi.com/2072-4292/11/1/45), η βροχή της πλημμύρας του 2017 | CC BY 4.0. Τη διαβάσαμε από το σχήμα 12, για το `tests/mandra_2017_rain.csv` |
+| [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM), υψόμετρα | Ελεύθερη χρήση, με τα λόγια που ζητά η άδεια. Είναι γραμμένα στον χάρτη και στα όρια των λεκανών |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), ρέματα, δρόμοι, πόλεις | ODbL 1.0, με αναφορά. Την ίδια άδεια έχουν τα όρια στο `results/mandra_basins.geojson` |
 
 Τα όρια του κανόνα βροχής βγαίνουν από τη [μελέτη των Παπαγιαννάκη κ.ά. (2015)](https://nhess.copernicus.org/articles/15/1859/2015/) για την Αττική, και από το μοντέλο του `rema/runoff.py` για τη Μάνδρα.
 
@@ -122,7 +138,7 @@ TASKS.md        τι χτίζουμε μετά, με τη σειρά
 CLAUDE.md       οδηγίες για όποιον γράφει κώδικα με το Claude Code
 config/         λεκάνες, όρια, πότε ανοίγει στον κόσμο
 labels/         τι πλημμύρισε, πού, πότε
-results/        τι έβγαλε ο κανόνας, όπως βγήκε την πρώτη φορά
+results/        τι έβγαλε ο κανόνας, όπως βγήκε την πρώτη φορά, το ίδιο σε μία σελίδα, και ο χάρτης με τις λεκάνες
 setup/          στήσιμο του καταγραφέα σε PC που μένει ανοιχτό
 rema/rules.py   ο κανόνας, ο ίδιος για παλιά επεισόδια και για τώρα
 rema/live.py    ο κανόνας τώρα, πάνω στη βροχή που έρχεται από τους σταθμούς
@@ -130,6 +146,7 @@ rema/alerts.py  τι είναι νέο για το δικό μας κινητό,
 rema/outbox.py  κάθε μήνυμα μία φορά, και ξανά αν απέτυχε
 rema/phone.py   ο δρόμος ως το κινητό, μέσω ntfy, και το κλειδί του
 rema/runoff.py  πόση βροχή γεμίζει το ρέμα, με μοντέλο
+rema/basins.py  από τα υψόμετρα στη λεκάνη: όρια, εμβαδόν, χρόνος του νερού. Τον χάρτη τον φτιάχνει το basin_map.py
 rema/replay.py  παίζει ένα επεισόδιο χωρίς να κοιτάει το μέλλον
 rema/gate.py    έχουμε δικαίωμα να ειδοποιούμε;
 rema/history.py ύποπτες μετρήσεις και μεγάλα φουσκώματα από παλιά αρχεία
@@ -145,4 +162,4 @@ tests/          python -m pytest
 
 ---
 
-**In English.** open-rema is an open, non-profit attempt at early warning for small flash-flood streams, starting from Mandra, Greece, where a 2017 flash flood killed 24 people. It records official warnings, ensemble rain forecasts and live rain from three stations inside the basin, runs its rain rule on that rain, replays past storms without looking ahead, and refuses to alert the public until its hit rate, false alarms and lead time are proven across several basins. Its first rain rule failed a test whose limits were fixed in advance, on six years of station data at Mandra. Its high signal now also lights when enough rain has fallen to fill the stream, by a simple runoff model. We do not know yet how often that is right. It is not an official service. Licence: EUPL 1.2.
+**In English.** open-rema is an open, non-profit attempt at early warning for small flash-flood streams, starting from Mandra, Greece, where a 2017 flash flood killed 24 people. It records official warnings, ensemble rain forecasts and live rain from three stations on the two streams, runs its rain rule on that rain, replays past storms without looking ahead, and refuses to alert the public until its hit rate, false alarms and lead time are proven across several basins. Its first rain rule failed a test whose limits were fixed in advance, on six years of station data at Mandra. Its high signal now also lights when enough rain has fallen to fill the stream, by a simple runoff model. We do not know yet how often that is right. It has also mapped the two basins above the town, about 19 km² each. It is not an official service. Licence: EUPL 1.2.
